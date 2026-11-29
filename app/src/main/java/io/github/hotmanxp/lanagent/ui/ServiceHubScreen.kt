@@ -48,12 +48,14 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Cpu
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.Network
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.SquareTerminal
 import com.composables.icons.lucide.Terminal
 import io.github.hotmanxp.lanagent.R
 import io.github.hotmanxp.lanagent.data.AgentInstance
+import io.github.hotmanxp.lanagent.data.desktopHostsFlow
 import io.github.hotmanxp.lanagent.data.remoteServicesFlow
 import io.github.hotmanxp.lanagent.data.resolveAgentInstances
 import io.github.hotmanxp.lanagent.data.sshHostsFlow
@@ -66,6 +68,7 @@ fun ServiceHubScreen(
     onOpenRemoteServices: () -> Unit,
     onOpenAaTerminal: () -> Unit,
     onOpenAaInstances: () -> Unit,
+    onOpenDesktop: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -76,6 +79,8 @@ fun ServiceHubScreen(
     }
     val hosts by context.sshHostsFlow().collectAsState(initial = emptyList())
     val services by context.remoteServicesFlow().collectAsState(initial = null)
+    // 桌面端清单是本地 DataStore —— 没有网络往返,首帧就有。
+    val desktopHosts by context.desktopHostsFlow().collectAsState(initial = emptyList())
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_services)) }) },
@@ -134,6 +139,16 @@ fun ServiceHubScreen(
                         stringResource(R.string.service_remote_summary, it.size)
                     } ?: stringResource(R.string.service_loading),
                     onClick = onOpenRemoteServices,
+                )
+            }
+            item("desktop") {
+                ServiceCard(
+                    // 桌面端(Electrobun / Electron 桌面壳)的工作区:每个工作区
+                    // 一个 zai 进程,开了「局域网共享」后手机能按 IP 连进来。
+                    icon = Lucide.Monitor,
+                    title = stringResource(R.string.service_desktop_title),
+                    subtitle = stringResource(R.string.service_desktop_summary, desktopHosts.size),
+                    onClick = onOpenDesktop,
                 )
             }
         }

@@ -20,6 +20,27 @@
     <string name="service_aa_terminal_summary">在远程设备的工作区里开终端</string>
     <string name="service_aa_instances_title">远程实例管理</string>
     <string name="service_aa_instances_summary">通过 AA Cloud 管理远端 zai 实例</string>
+    <!-- 「桌面端」(桌面壳的工作区) -->
+    <string name="service_desktop_title">桌面端</string>
+    <string name="service_desktop_summary">%1$d 台桌面端</string>
+    <string name="desktop_title">桌面端</string>
+    <string name="desktop_empty_hint">还没有登记桌面端\n去桌面端设置页「局域网共享」里看地址</string>
+    <string name="desktop_no_workspace">这台桌面端没有工作区</string>
+    <string name="desktop_add_cd">添加桌面端</string>
+    <string name="desktop_refresh_cd">刷新</string>
+    <string name="desktop_open_action">打开</string>
+    <string name="desktop_open_failed">切换到桌面工作区失败:%1$s</string>
+    <string name="desktop_delete_title">删除桌面端</string>
+    <string name="desktop_state_online">在线</string>
+    <string name="desktop_state_offline">离线</string>
+    <string name="desktop_state_unknown">未知</string>
+    <string name="desktop_dialog_add_title">添加桌面端</string>
+    <string name="desktop_dialog_edit_title">编辑桌面端</string>
+    <string name="desktop_dialog_field_name">名称</string>
+    <string name="desktop_dialog_field_url">桌面端地址</string>
+    <string name="desktop_dialog_field_url_hint">http://192.168.101.61:9303</string>
+    <string name="desktop_dialog_field_url_hint2">桌面端设置页「局域网共享」里显示的地址</string>
+    <string name="desktop_dialog_field_accent">颜色</string>
     <!-- 远程任务栏(AA,0.24.0) -->
     <string name="aa_not_logged_in">还没登录 Agents Anywhere\n先去设置里完成登录</string>
     <string name="aa_no_server">还没配置服务器地址\n先去设置里填 Agents Anywhere server</string>

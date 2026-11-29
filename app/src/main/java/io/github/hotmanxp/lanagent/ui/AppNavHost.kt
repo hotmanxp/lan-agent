@@ -12,10 +12,12 @@
 //     service/instances                           → 局域网实例管理
 //     service/ssh                                 → 局域网 SSH 服务
 //     service/remote                              → 转码服务
+//     service/desktop                             → 桌面端(桌面壳的工作区)
 //     scan                                        → 扫码添加
 //     webview/{url}                               → 全屏 WebView
 //     agent-sessions/{baseUrl}/{instanceName}     → 局域网会话列表
 //     agent-session/{baseUrl}/{instanceName}/{sid} → 局域网会话详情
+//     agent-pane/{baseUrl}/{instanceName}         → 原生 Agent(不指定会话,落到最近一条)
 //     ssh-terminal/{hostId}                       → SSH 终端
 //
 // 0.24.0 的结构变更:底栏从五栏收成四栏,原「实例」「SSH」两个 tab 降级成
@@ -81,6 +83,7 @@ fun AppNavHost(
                 onOpenRemoteServices = { navController.navigate("service/remote") },
                 onOpenAaTerminal = { navController.navigate("service/aa-terminal") },
                 onOpenAaInstances = { navController.navigate("service/aa-instances") },
+                onOpenDesktop = { navController.navigate("service/desktop") },
             )
         }
         composable(TabDestination.Settings.route) {
@@ -143,6 +146,18 @@ fun AppNavHost(
                 },
             )
         }
+        // 桌面端(Electrobun / Electron 桌面壳)的工作区。选一个工作区 →
+        // 请桌面端切过去 → 用原生 Agent 打开那个工作区。
+        composable("service/desktop") {
+            DesktopHostsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenWorkspace = { baseUrl, instanceName ->
+                    navController.navigate(
+                        "agent-pane/${Uri.encode(baseUrl)}/${Uri.encode(instanceName)}"
+                    )
+                },
+            )
+        }
 
         // ===== 详情页(其他) =====
         composable("scan") {
@@ -195,6 +210,27 @@ fun AppNavHost(
                 baseUrl = baseUrl.ifBlank { "http://127.0.0.1:9201" },
                 instanceName = instanceName,
                 sessionId = sid,
+                onBack = { navController.popBackStack() },
+                onOpenWeb = { url ->
+                    navController.navigate("webview/${Uri.encode(url)}")
+                },
+            )
+        }
+        // 原生 Agent 会话详情(不带 sid)。桌面端的工作区是「切过去,落到它
+        // 最近一条会话」—— 没有 sid 时由面板在 bootstrap 里挑一条最新会话。
+        composable(
+            route = "agent-pane/{baseUrl}/{instanceName}",
+            arguments = listOf(
+                navArgument("baseUrl") { type = NavType.StringType },
+                navArgument("instanceName") { type = NavType.StringType },
+            )
+        ) { entry ->
+            val baseUrl = Uri.decode(entry.arguments?.getString("baseUrl").orEmpty())
+            val instanceName = Uri.decode(entry.arguments?.getString("instanceName").orEmpty())
+            AgentSessionPane(
+                initialBaseUrl = baseUrl,
+                initialInstanceName = instanceName,
+                initialSessionId = null,
                 onBack = { navController.popBackStack() },
                 onOpenWeb = { url ->
                     navController.navigate("webview/${Uri.encode(url)}")

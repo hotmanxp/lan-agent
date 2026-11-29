@@ -52,6 +52,27 @@ data class AgentInstance(
      * 于是 [canRestart] 恒 false(那条路上根本没有能重启的接口)。
      */
     val managerBaseUrl: String? = null,
+    /**
+     * 这条实例来自**桌面端的工作区**时,记下它的出处。
+     *
+     * 桌面工作区不是 supervisor 的 child instance —— 它是桌面壳自己起的 zai
+     * 进程,端口由壳分配,生命周期也由壳管(手机上重启不了它)。所以
+     * [managerBaseUrl] 是 null(没有能 restart 的接口),而切过去要走桌面端
+     * 的 activate:进程没在跑时,壳会把它拉起来并返回客户端可达的地址。
+     */
+    val desktop: DesktopWorkspaceRef? = null,
+)
+
+/**
+ * 桌面工作区的出处 —— 「哪台桌面机的哪个工作区」。
+ *
+ * [hostBaseUrl] 是那台桌面机的入口地址(activate 请求要发给它);
+ * [workspaceId] 是桌面端那边的工作区 id。
+ */
+data class DesktopWorkspaceRef(
+    val hostId: String,
+    val hostBaseUrl: String,
+    val workspaceId: String,
 )
 
 /**
@@ -111,15 +132,63 @@ suspend fun Context.resolveAgentInstances(): List<AgentInstance> {
     // 手机上这一个还能聊。引擎没起来就整条不出现,UI 那边的空态文案不用改。
     val local = localEngineInstance()
 
+    // 桌面端的工作区排最后:它们是「别人机器上的实例」,本机的引擎与
+    // supervisor 实例都更该排前面。
+    val desktop = resolveDesktopAgentInstances()
+
     val manager = findManagerBaseUrl(cards)
     if (manager != null) {
         val snapshots = runCatching { InstancesApi(manager).listInstances() }.getOrNull()
         if (!snapshots.isNullOrEmpty()) {
-            return listOfNotNull(local) + snapshots.toAgentInstances(manager)
+            return listOfNotNull(local) + snapshots.toAgentInstances(manager) + desktop
         }
     }
 
-    return listOfNotNull(local) + cards.discoverInstances()
+    return listOfNotNull(local) + cards.discoverInstances() + desktop
+}
+
+/**
+ * 桌面端工作区 → 实例目录条目。
+ *
+ * 桌面工作区**不在** `/api/instances` 里(那套是 supervisor 管子实例的),
+ * 得单独问桌面端要。目录解析带 15s TTL 缓存(见 DesktopWorkspaces.kt)——
+ * 实例目录每 1.2s 被轮询一次,不加缓存会把实例栏拖垮。
+ */
+private suspend fun Context.resolveDesktopAgentInstances(): List<AgentInstance> =
+    runCatching { resolveDesktopWorkspaces() }.getOrDefault(emptyList())
+        .map { it.toAgentInstance() }
+
+/**
+ * 桌面工作区条目 → 实例目录条目。
+ *
+ * [DesktopWorkspaceEntry.baseUrl] 可能是空串 —— 桌面端给还没起过进程的工作区
+ * 不分配端口,地址要等 activate 才拿得到。那种条目 [AgentInstance.online] 恒
+ * false(实例栏显示「离线」),但**仍然列出来**:点了它会让桌面端把工作区拉起来。
+ */
+internal fun DesktopWorkspaceEntry.toAgentInstance(): AgentInstance {
+    val label = workspace.customName?.trim()?.takeIf { it.isNotEmpty() }
+        ?: workspace.name.ifBlank { folderNameOf(workspace.cwd) }
+    return AgentInstance(
+        id = "desktop:${hostId}:${workspace.id}",
+        name = label,
+        baseUrl = baseUrl,
+        online = online && workspace.running && baseUrl.isNotEmpty(),
+        isCurrent = false,
+        app = null,
+        managerBaseUrl = null,
+        desktop = DesktopWorkspaceRef(
+            hostId = hostId,
+            hostBaseUrl = hostBaseUrl,
+            workspaceId = workspace.id,
+        ),
+    )
+}
+
+/** 路径的最后一段(文件夹名)—— 工作区没改名时拿它当显示名。 */
+private fun folderNameOf(path: String): String {
+    val trimmed = path.replace(Regex("[/\\\\]+$"), "")
+    val index = maxOf(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+    return if (index == -1) trimmed else trimmed.substring(index + 1)
 }
 
 /**

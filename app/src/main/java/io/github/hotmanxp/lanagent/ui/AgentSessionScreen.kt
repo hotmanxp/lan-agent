@@ -129,9 +129,11 @@ import io.github.hotmanxp.lanagent.data.AgentApi
 import io.github.hotmanxp.lanagent.data.AgentInstance
 import io.github.hotmanxp.lanagent.data.AgentSessionMeta
 import io.github.hotmanxp.lanagent.data.AttachedImage
+import io.github.hotmanxp.lanagent.data.DesktopWorkspaceRef
 import io.github.hotmanxp.lanagent.data.FileUploads
 import io.github.hotmanxp.lanagent.data.InstancesApi
 import io.github.hotmanxp.lanagent.data.LOCAL_ENGINE_ID
+import io.github.hotmanxp.lanagent.data.activateDesktopWorkspaceByRef
 import io.github.hotmanxp.lanagent.data.probeLocalEngine
 import io.github.hotmanxp.lanagent.engine.EngineInstaller
 import io.github.hotmanxp.lanagent.data.mergeIntoInput
@@ -247,6 +249,13 @@ fun AgentSessionPane(
     var showInstancePicker by remember { mutableStateOf(false) }
     /** 正在重启的实例 id(面板里那行转圈);非 null 时禁掉其它行的重启按钮。 */
     var restartingId by remember { mutableStateOf<String?>(null) }
+    /**
+     * 正在切过去的桌面工作区 id(实例选择面板里那行转圈)。
+     *
+     * 桌面工作区切过去要先请桌面端把进程拉起来(可能好几秒),这段时间面板
+     * 不能让用户再点别的行。
+     */
+    var switchingWorkspaceId by remember { mutableStateOf<String?>(null) }
     /** 待确认的重启目标 —— 确认弹窗的入参,确认后清空。 */
     var restartConfirm by remember { mutableStateOf<AgentInstance?>(null) }
 
@@ -350,6 +359,13 @@ fun AgentSessionPane(
         val current = active
         if (current != null) {
             active = dir.firstOrNull { it.baseUrl == current.baseUrl } ?: current
+            // 路由进来时可能**没带 sid**(桌面工作区是「切过去,落到它最近一条
+            // 会话」)。不挑一条就会停在「这个实例还没有会话」的空态。
+            if (currentSid == null) {
+                sessionResolving = true
+                currentSid = pickLatestSession(active?.baseUrl.orEmpty(), null)
+                sessionResolving = false
+            }
         } else if (dir.isNotEmpty()) {
             val chosen = dir.pickDefault(saved?.baseUrl)
             active = chosen
@@ -715,12 +731,52 @@ fun AgentSessionPane(
     }
 
     /**
+     * 切到桌面工作区:先请桌面端把那个工作区拉起来,再把原生 Agent 挂到
+     * 它自己的 baseUrl 上。
+     *
+     * 与 [switchInstance] 的差别只有「地址从哪来」:桌面工作区的地址由桌面端
+     * 在 activate 的应答里给(客户端可达的那份),本地实例的地址是已知的。
+     */
+    fun switchToDesktopWorkspace(inst: AgentInstance, ref: DesktopWorkspaceRef) {
+        if (switchingWorkspaceId != null) return
+        switchingWorkspaceId = inst.id
+        scope.launch {
+            try {
+                // 拉起工作区要好几秒(桌面端那边在 spawn zai 进程)—— 这段时间
+                // 对话区显示「正在解析会话」,别让它闪一下空态。
+                sessionResolving = true
+                val url = activateDesktopWorkspaceByRef(ref)
+                active = inst.copy(baseUrl = url, online = true)
+                currentSid = null
+                drawerSessions = emptyList()
+                drawerLoading = true
+                currentSid = pickLatestSession(url, null)
+            } catch (t: Throwable) {
+                toast("切换到桌面工作区失败:${t.message ?: t}")
+            } finally {
+                sessionResolving = false
+                switchingWorkspaceId = null
+                // 工作区的运行状态变了(刚被拉起来)—— 重拉目录,绿点才准。
+                bootstrapTick++
+            }
+        }
+    }
+
+    /**
      * 切实例:in-place 换 `active`,清掉旧实例的会话列表,重新挑一条会话。
      * 不 push 路由 —— 否则返回栈里会堆一串「实例快照」,返回语义就乱了。
      */
     fun switchInstance(inst: AgentInstance) {
         showInstancePicker = false
         scope.launch { drawerState.close() }
+        val desktop = inst.desktop
+        // 桌面工作区的进程没在跑:请桌面端把它拉起来,拿它返回的**客户端
+        // 可达**地址。端口可能被桌面端重新分配过(端口冲突时会 reassign),
+        // 所以不能拿清单里的旧端口 —— 一律以 activate 返回的 url 为准。
+        if (desktop != null && !inst.online) {
+            switchToDesktopWorkspace(inst, desktop)
+            return
+        }
         if (inst.baseUrl == instanceBaseUrl) return
         active = inst
         currentSid = null

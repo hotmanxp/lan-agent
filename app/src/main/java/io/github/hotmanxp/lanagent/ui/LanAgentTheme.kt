@@ -75,6 +75,13 @@ object WbPalette {
     val SendDisabledLight = Color(0xFFE0E3E8)
 
     /**
+     * 「发送」按钮的启用态底色 —— 对齐 web `--send-btn-bg`:中性灰、不吃品牌橙。
+     * 深色主题 #7a7a7a / 浅色主题 #525252,箭头恒为白色。
+     */
+    val SendButtonDark = Color(0xFF7A7A7A)
+    val SendButtonLight = Color(0xFF525252)
+
+    /**
      * 骨架屏占位条底色(见 `ui/SessionSkeleton.kt`)。**不能直接复用
      * [SunkenLight]** —— 它是 `surfaceVariant`,压在 #F8F8F8 页底上只有约 2%
      * 对比,静态截图里几乎看不见;骨架条要么认得出,要么不如不画。

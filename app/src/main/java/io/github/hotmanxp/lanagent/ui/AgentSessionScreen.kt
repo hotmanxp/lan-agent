@@ -91,6 +91,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -531,6 +532,15 @@ fun AgentSessionPane(
     // 正好砸在用户正在回看的区间上。改成由 [userScrollDetection] 捕捉真实手势:
     // 手指一动就暂停跟随,滑回底部再恢复。
     val autoFollow = rememberAutoFollowController(listState, scope)
+
+    // 「回到最新」浮钮显隐(对齐 web ScrollToBottomButton):reverseLayout 下
+    // index 0 贴底,所以离开底部 = index > 0 或有滚动偏移。用 derivedStateOf
+    // 让浮钮只在跨过底部这条线时重组,滚动中间帧不打扰。
+    val atBottom by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
 
     // 用**块数**而不是条数做 key:聚合段落继续吞新工具时块数不变(视口不用动),
     // 新开一段才需要把视口拉回底部。
@@ -1350,6 +1360,24 @@ fun AgentSessionPane(
                                     }
                                 }
                             }
+
+                            // 「回到最新」浮钮(对齐 web ScrollToBottomButton):
+                            // 用户上滚离开底部才出现,底部居中、36dp 实心圆 + 细长下箭头。
+                            // 点它平滑滚回 index 0(reverseLayout 下即最新消息),同时
+                            // 解除自动跟随的暂停 —— 否则回到底后新消息仍不跟。
+                            if (!atBottom) {
+                                ScrollToBottomButton(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 12.dp),
+                                    onClick = {
+                                        autoFollow.resume()
+                                        scope.launch {
+                                            runCatching { listState.animateScrollToItem(0) }
+                                        }
+                                    },
+                                )
+                            }
                         }
 
                         // 底部固定区:任务栏(任务清单 + 后台任务)/ 队列 / 待处理交互。
@@ -1850,6 +1878,39 @@ private fun TopBarCircleButton(
             // 0.28.5 起:显式给 tint,图标恒为 ink(黑/白随主题),不跟 onSurface
             tint = ink,
             modifier = Modifier.size(TOP_BAR_ICON_SIZE),
+        )
+    }
+}
+
+/**
+ * 「回到最新」浮钮 —— 对齐 web `ScrollToBottomButton`:
+ * 36dp 实心圆 + 细长白色下箭头 + 轻投影,底部居中,不描边。
+ *
+ * 色板走 WbPalette 而非 toMaterial —— 深色用 CardDark(对应 web 的
+ * `--bg-elevated` #262626),箭头恒为 ink(浅底黑 / 深底白)。
+ */
+@Composable
+private fun ScrollToBottomButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dark = LocalWbDarkTheme.current
+    val surface = if (dark) WbPalette.CardDark else WbPalette.CardLight
+    val ink = if (dark) WbPalette.InkDark else WbPalette.InkLight
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .shadow(10.dp, CircleShape, clip = false)
+            .clip(CircleShape)
+            .background(surface)
+            .noRippleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Glyph.ArrowDownSlim,
+            contentDescription = stringResource(R.string.agent_scroll_to_bottom),
+            tint = ink,
+            modifier = Modifier.size(16.dp),
         )
     }
 }

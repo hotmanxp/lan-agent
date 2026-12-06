@@ -44,6 +44,10 @@ internal object Glyph {
     val Brain: ImageVector get() = BrainGlyph
     val Hammer: ImageVector get() = HammerGlyph
     val Slide: ImageVector get() = SlideGlyph
+    /** 「回到最新」浮钮的细长下箭头(对齐 web 端 ScrollToBottomButton 的手绘 SVG)。 */
+    val ArrowDownSlim: ImageVector get() = ArrowDownSlimGlyph
+    /** 发送按钮的实心箭头(对齐 web 端 SendArrowIcon)。 */
+    val SendArrow: ImageVector get() = SendArrowGlyph
 }
 
 /** 全部手绘图元统一按 24dp 网格 + 24 单位坐标画(与 Lucide 对齐,便于等尺寸替换)。 */
@@ -304,6 +308,61 @@ internal val SlideGlyph: ImageVector by lazy {
         // 画面里一道「内容线」。
         path(stroke = strokeColor(), strokeLineWidth = STROKE * 0.85f, strokeLineCap = StrokeCap.Round) {
             moveTo(8.5f, 12f); lineTo(15.5f, 12f)
+        }
+    }.build()
+}
+
+// ── 「回到最新」浮钮的细长下箭头(对齐 web ScrollToBottomButton 手绘 SVG)──────
+
+/**
+ * 细长下箭头,12×16 比例。web 端不用 lucide 的 ArrowDown —— 那个 16px 下箭头
+ * 实际只有 9px 宽高、短而宽,和参考图的长箭头差太远,所以直接手绘。
+ * 这里照抄它的 viewBox 与 path,保持同一读感。
+ */
+internal val ArrowDownSlimGlyph: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "WbArrowDownSlim",
+        defaultWidth = 12.dp,
+        defaultHeight = 16.dp,
+        viewportWidth = 12f,
+        viewportHeight = 16f,
+    ).apply {
+        path(
+            stroke = strokeColor(),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = strokeJoin(),
+        ) {
+            moveTo(6f, 1.5f); lineTo(6f, 14.5f)   // 茎
+            moveTo(1.5f, 9.5f); lineTo(6f, 14.5f); lineTo(10.5f, 9.5f)   // 箭头头
+        }
+    }.build()
+}
+
+/**
+ * 发送钮的实心箭头 —— 对齐 web `SendArrowIcon`:尖端朝上、底部 V 形缺口。
+ * 用实心 path 而非 lucide 的线条 ArrowUp —— 灰底圆钮上,线条箭头在 20px 下
+ * 只剩 1.7px 笔画、发虚;实心剪影才清晰。path 坐标照抄 web 的 24 viewBox。
+ */
+internal val SendArrowGlyph: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "WbSendArrow",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = G,
+        viewportHeight = G,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            stroke = strokeColor(),
+            strokeLineWidth = 2f,
+            strokeLineJoin = strokeJoin(),
+        ) {
+            moveTo(12f, 1.8f)
+            lineTo(20.2f, 21.4f)
+            lineTo(12f, 15.4f)
+            lineTo(3.8f, 21.4f)
+            close()
         }
     }.build()
 }

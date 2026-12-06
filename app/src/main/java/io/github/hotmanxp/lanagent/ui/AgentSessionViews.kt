@@ -2859,13 +2859,15 @@ internal fun AgentInputBar(
                                 onClick = onStop,
                             )
                         } else {
+                            // 对齐 web 端发送钮:实心 V 形箭头 + 中性灰圆底
+                            // (不吃品牌橙)。禁用态仍是浅灰底 + 灰箭头。
                             InputBarCircle(
-                                icon = Lucide.ArrowUp,
+                                icon = Glyph.SendArrow,
                                 contentDescription = stringResource(R.string.agent_input_send),
-                                container = MaterialTheme.colorScheme.primary,
+                                container = if (LocalWbDarkTheme.current) WbPalette.SendButtonDark else WbPalette.SendButtonLight,
                                 // 禁用态:浅灰底 + 白箭头(对齐 WorkBuddy 空输入时的样子)
                                 containerDisabled = LocalWbExtras.current.sendDisabled,
-                                content = MaterialTheme.colorScheme.onPrimary,
+                                content = Color.White,
                                 enabled = reallyCanSend,
                                 onClick = onSend,
                             )

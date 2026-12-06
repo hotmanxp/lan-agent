@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,18 +48,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Cpu
+import com.composables.icons.lucide.FolderSync
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Monitor
 import com.composables.icons.lucide.Network
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Server
 import com.composables.icons.lucide.SquareTerminal
 import com.composables.icons.lucide.Terminal
 import io.github.hotmanxp.lanagent.R
 import io.github.hotmanxp.lanagent.data.AgentInstance
+import io.github.hotmanxp.lanagent.data.DEFAULT_LAN_SHARE_URL
 import io.github.hotmanxp.lanagent.data.desktopHostsFlow
+import io.github.hotmanxp.lanagent.data.lanShareUrlFlow
 import io.github.hotmanxp.lanagent.data.remoteServicesFlow
 import io.github.hotmanxp.lanagent.data.resolveAgentInstances
+import io.github.hotmanxp.lanagent.data.saveLanShareUrl
 import io.github.hotmanxp.lanagent.data.sshHostsFlow
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +76,11 @@ fun ServiceHubScreen(
     onOpenAaTerminal: () -> Unit,
     onOpenAaInstances: () -> Unit,
     onOpenDesktop: () -> Unit,
+    /** 直接开全屏 WebView —— 「局域网共享」只有网页形态,没有子页。 */
+    onOpenUrl: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // 实例目录要走网络,不能同步算。首帧 null = 还在探,摘要位留空而不是闪 0。
     var instances by remember { mutableStateOf<List<AgentInstance>?>(null) }
@@ -81,6 +91,9 @@ fun ServiceHubScreen(
     val services by context.remoteServicesFlow().collectAsState(initial = null)
     // 桌面端清单是本地 DataStore —— 没有网络往返,首帧就有。
     val desktopHosts by context.desktopHostsFlow().collectAsState(initial = emptyList())
+    // 局域网共享地址同理是本地 DataStore。首帧给默认值,避免摘要位闪一下空。
+    val lanShareUrl by context.lanShareUrlFlow().collectAsState(initial = DEFAULT_LAN_SHARE_URL)
+    var editingLanShare by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_services)) }) },
@@ -141,6 +154,17 @@ fun ServiceHubScreen(
                     onClick = onOpenRemoteServices,
                 )
             }
+            item("lan-share") {
+                ServiceCard(
+                    // 本机跑的 lan-share(文件共享 + 终端),只有一个网页形态:
+                    // 点整卡直接开 WebView,地址走卡片右侧的铅笔改。
+                    icon = Lucide.FolderSync,
+                    title = stringResource(R.string.service_lan_share_title),
+                    subtitle = lanShareUrl.removePrefix("http://").removePrefix("https://").trimEnd('/'),
+                    onClick = { onOpenUrl(lanShareUrl) },
+                    onEdit = { editingLanShare = true },
+                )
+            }
             item("desktop") {
                 ServiceCard(
                     // 桌面端(Electrobun / Electron 桌面壳)的工作区:每个工作区
@@ -152,6 +176,17 @@ fun ServiceHubScreen(
                 )
             }
         }
+    }
+
+    if (editingLanShare) {
+        EditLanShareUrlDialog(
+            initial = lanShareUrl,
+            onDismiss = { editingLanShare = false },
+            onConfirm = { next ->
+                scope.launch { context.saveLanShareUrl(next) }
+                editingLanShare = false
+            },
+        )
     }
 }
 
@@ -165,6 +200,11 @@ private fun ServiceCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    /**
+     * 传了就多画一个铅笔 —— 卡片本身仍然是「点进去」,铅笔是它旁边独立的
+     * 次级动作(目前只有「局域网共享」用:改地址)。不传就还是原来的样子。
+     */
+    onEdit: (() -> Unit)? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -197,6 +237,21 @@ private fun ServiceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+            }
+            if (onEdit != null) {
+                // 不用 IconButton:它的 minimumInteractiveComponentSize(48dp)会把
+                // 这张卡的行高撑到比隔壁几张高,一屏六张卡就不齐了。
+                Box(
+                    modifier = Modifier.size(32.dp).clickable(onClick = onEdit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Lucide.Pencil,
+                        contentDescription = stringResource(R.string.service_lan_share_edit_cd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Icon(
                 imageVector = Lucide.ChevronRight,

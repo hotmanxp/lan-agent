@@ -77,6 +77,20 @@ private val hostMutexes = ConcurrentHashMap<String, Mutex>()
 private fun cacheKey(host: DesktopHost): String = "${host.id}|${host.baseUrl}"
 
 /**
+ * 让某台桌面机的目录缓存失效。
+ *
+ * activate 后工作区的 `running` / `port` 变了(没在跑的工作区被拉起来、端口
+ * 可能被重新分配),缓存里那份旧快照就不能再用 —— 否则进入会话时 bootstrap
+ * 会把刚 activate 确认可达的 active 降级成离线(线上表现:「新建会话」按钮
+ * 置灰)。这里只删缓存条目,下一次解析会重新问桌面端。
+ *
+ * 缓存 key 形如 `<hostId>|<hostBaseUrl>`;hostBaseUrl 里不会含 '|',按后缀匹配。
+ */
+fun invalidateDesktopWorkspaces(hostBaseUrl: String) {
+    cache.keys.removeIf { it.substringAfterLast('|') == hostBaseUrl }
+}
+
+/**
  * 解析全部登记桌面机的工作区目录。
  *
  * 桌面机离线时**保留上一次的清单**(online=false)而不是清空 —— 桌面端重启
@@ -145,15 +159,21 @@ private suspend fun resolveHostWorkspaces(
  * @param entry - 目标工作区条目。
  * @return 可达的 baseUrl;失败抛异常(调用方弹错误原文)。
  */
-suspend fun activateDesktopWorkspace(entry: DesktopWorkspaceEntry): String =
-    activateAndAwait(entry.hostBaseUrl, entry.workspace.id, entry.baseUrl)
+suspend fun activateDesktopWorkspace(entry: DesktopWorkspaceEntry): String {
+    val url = activateAndAwait(entry.hostBaseUrl, entry.workspace.id, entry.baseUrl)
+    invalidateDesktopWorkspaces(entry.hostBaseUrl)
+    return url
+}
 
 /**
  * 切到某个桌面工作区(只知道出处时用这个 —— 实例目录里存的是
  * [DesktopWorkspaceRef],不带 baseUrl)。
  */
-suspend fun activateDesktopWorkspaceByRef(ref: DesktopWorkspaceRef): String =
-    activateAndAwait(ref.hostBaseUrl, ref.workspaceId, "")
+suspend fun activateDesktopWorkspaceByRef(ref: DesktopWorkspaceRef): String {
+    val url = activateAndAwait(ref.hostBaseUrl, ref.workspaceId, "")
+    invalidateDesktopWorkspaces(ref.hostBaseUrl)
+    return url
+}
 
 private suspend fun activateAndAwait(
     hostBaseUrl: String,

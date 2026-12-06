@@ -116,4 +116,89 @@ class DesktopAgentInstanceTest {
             ).desktop
         )
     }
+
+    // ===== reconcileActiveInstance:activate 后不被陈旧目录降级 =====
+
+    private fun desktopActive(online: Boolean = true, baseUrl: String = "http://192.168.101.61:9305") =
+        AgentInstance(
+            id = "desktop:host-1:ws_1",
+            name = "code",
+            baseUrl = baseUrl,
+            online = online,
+            isCurrent = false,
+            desktop = DesktopWorkspaceRef(
+                hostId = "host-1",
+                hostBaseUrl = "http://192.168.101.61:9303",
+                workspaceId = "ws_1",
+            ),
+        )
+
+    @Test
+    fun `刚 activate 的桌面工作区不被陈旧的离线目录降级`() {
+        // 回归:activate 把工作区拉起来后,目录里的 15s TTL 旧快照还标着
+        // running=false → online=false。若直接采用,「新建会话」按钮置灰。
+        val current = desktopActive(online = true)
+        val staleDir = listOf(entry(running = false).toAgentInstance())
+        val merged = reconcileActiveInstance(current, staleDir)
+        assertNotNull(merged)
+        assertTrue(merged!!.online)
+        // 地址以 activate 返回的为准 —— 旧快照里的端口可能已过期。
+        assertEquals(current.baseUrl, merged.baseUrl)
+    }
+
+    @Test
+    fun `陈旧的离线目录只更新显示名`() {
+        val current = desktopActive(online = true)
+        val staleDir = listOf(
+            entry(running = false, name = "改名后").toAgentInstance()
+        )
+        val merged = reconcileActiveInstance(current, staleDir)
+        assertNotNull(merged)
+        assertTrue(merged!!.online)
+        assertEquals("改名后", merged.name)
+    }
+
+    @Test
+    fun `目录里是更新的在线条目时正常采用`() {
+        val current = desktopActive(online = true)
+        val fresh = entry(running = true, port = 9305).toAgentInstance()
+        val merged = reconcileActiveInstance(current, listOf(fresh))
+        assertNotNull(merged)
+        assertTrue(merged!!.online)
+        assertEquals(fresh.baseUrl, merged.baseUrl)
+    }
+
+    @Test
+    fun `current 本身离线时按普通规则用目录同地址条目`() {
+        val current = desktopActive(online = false, baseUrl = "http://192.168.101.61:9305")
+        val dirEntry = AgentInstance(
+            id = "desktop:host-1:ws_1",
+            name = "code-new",
+            baseUrl = "http://192.168.101.61:9305",
+            online = false,
+            isCurrent = false,
+            desktop = current.desktop,
+        )
+        val merged = reconcileActiveInstance(current, listOf(dirEntry))
+        assertNotNull(merged)
+        assertEquals("code-new", merged!!.name)
+    }
+
+    @Test
+    fun `current 为 null 时合并结果也为 null`() {
+        assertNull(reconcileActiveInstance(null, listOf(entry().toAgentInstance())))
+    }
+
+    @Test
+    fun `非桌面实例按地址匹配目录,不触发保护逻辑`() {
+        val current = AgentInstance(
+            id = "inst_1", name = "code", baseUrl = "http://192.168.101.61:9202",
+            online = true, isCurrent = false,
+        )
+        val dirEntry = current.copy(name = "code-renamed", online = false)
+        val merged = reconcileActiveInstance(current, listOf(dirEntry))
+        assertNotNull(merged)
+        assertFalse(merged!!.online)
+        assertEquals("code-renamed", merged.name)
+    }
 }

@@ -282,3 +282,31 @@ fun List<AgentInstance>.pickDefault(preferredBaseUrl: String?): AgentInstance? =
         ?: firstOrNull { it.online && !it.isCurrent }
         ?: firstOrNull { it.online }
         ?: firstOrNull()
+
+/**
+ * 用新解析的目录 [dir] 合并当前 active。
+ *
+ * 普通场景:目录里有同 baseUrl 的条目就用它(拿到最新的 name / online);
+ * 没有就保留当前 active(比如刚从详情路由进来,目录还没覆盖到)。
+ *
+ * 桌面工作区特例:激活一个没在跑的工作区后,activate 会现起进程并返回
+ * 客户端可达地址,[current] 此时是在那次 activate 里确认可达的(online=true)。
+ * 而目录有 15s TTL 缓存(见 DesktopWorkspaces.kt),再解析时拿到的可能还是
+ * 激活前的旧快照(online=false)。若直接采用它,「新建会话」按钮的
+ * `online != false` 判据就会失败而置灰 —— 明明工作区已经起好了。所以这里
+ * 遇到 current 是桌面工作区且在线时,即便目录里同 id 的条目还是离线,也
+ * 保留 current 的在线态(只从目录补名,地址以 current 的为准)。
+ */
+fun reconcileActiveInstance(current: AgentInstance?, dir: List<AgentInstance>): AgentInstance? {
+    if (current == null) return null
+    val currentDesktop = current.desktop
+    if (currentDesktop == null || !current.online) {
+        return dir.firstOrNull { it.baseUrl == current.baseUrl } ?: current
+    }
+    // current 是刚 activate 确认可达的桌面工作区:按 id 找目录条目,
+    // 只补显示名,不让它把 online / baseUrl 改回去。
+    val fresh = dir.firstOrNull { it.id == current.id }
+        ?: dir.firstOrNull { it.baseUrl == current.baseUrl }
+    if (fresh == null || fresh.online) return fresh ?: current
+    return current.copy(name = fresh.name.takeIf { it.isNotBlank() } ?: current.name)
+}

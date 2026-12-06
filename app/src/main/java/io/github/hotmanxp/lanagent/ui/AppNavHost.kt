@@ -84,6 +84,9 @@ fun AppNavHost(
                 onOpenAaTerminal = { navController.navigate("service/aa-terminal") },
                 onOpenAaInstances = { navController.navigate("service/aa-instances") },
                 onOpenDesktop = { navController.navigate("service/desktop") },
+                onOpenUrl = { url ->
+                    navController.navigate("webview/${Uri.encode(url)}")
+                },
             )
         }
         composable(TabDestination.Settings.route) {

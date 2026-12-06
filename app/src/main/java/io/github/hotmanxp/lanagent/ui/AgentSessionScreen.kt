@@ -160,6 +160,7 @@ import io.github.hotmanxp.lanagent.data.ModelEntry
 import io.github.hotmanxp.lanagent.data.PatchSessionRequest
 import io.github.hotmanxp.lanagent.data.SessionToolsApi
 import io.github.hotmanxp.lanagent.data.pickDefault
+import io.github.hotmanxp.lanagent.data.reconcileActiveInstance
 import io.github.hotmanxp.lanagent.data.readAgentWorkspace
 import io.github.hotmanxp.lanagent.data.resolveAgentInstances
 import io.github.hotmanxp.lanagent.data.saveAgentWorkspace
@@ -358,7 +359,7 @@ fun AgentSessionPane(
 
         val current = active
         if (current != null) {
-            active = dir.firstOrNull { it.baseUrl == current.baseUrl } ?: current
+            active = reconcileActiveInstance(current, dir)
             // 路由进来时可能**没带 sid**(桌面工作区是「切过去,落到它最近一条
             // 会话」)。不挑一条就会停在「这个实例还没有会话」的空态。
             if (currentSid == null) {

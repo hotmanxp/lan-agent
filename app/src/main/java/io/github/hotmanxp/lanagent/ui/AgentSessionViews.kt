@@ -3076,6 +3076,10 @@ private fun ModelPickerSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // 模型列表动辄 30+ 个,ModalBottomSheet 内容默认不滚动 —— 不限高 +
+            // 可滚的话下面的模型会被屏幕切掉、根本点不到(同 InstancePickerSheet)。
+            .heightIn(max = 360.dp)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .padding(bottom = 24.dp),
     ) {

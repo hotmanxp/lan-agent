@@ -20,6 +20,12 @@
     <string name="service_aa_terminal_summary">在远程设备的工作区里开终端</string>
     <string name="service_aa_instances_title">远程实例管理</string>
     <string name="service_aa_instances_summary">通过 AA Cloud 管理远端 zai 实例</string>
+    <!-- 「局域网共享」(本机 lan-share,只有网页形态) -->
+    <string name="service_lan_share_title">局域网共享</string>
+    <string name="service_lan_share_edit_cd">修改共享地址</string>
+    <string name="service_lan_share_dialog_title">局域网共享地址</string>
+    <string name="service_lan_share_field_url">地址</string>
+    <string name="service_lan_share_field_url_hint">192.168.101.61:8876</string>
     <!-- 「桌面端」(桌面壳的工作区) -->
     <string name="service_desktop_title">桌面端</string>
     <string name="service_desktop_summary">%1$d 台桌面端</string>
